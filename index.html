@@ -27,7 +27,7 @@ header small{color:#aa8e9f}
 #canvas3d{width:100%;height:100%;display:block}
 .scene-label{position:absolute;top:14px;left:15px;background:#ffffffb9;padding:8px 13px;border-radius:20px;font-size:12px;z-index:2}
 .speech{position:absolute;bottom:15px;left:50%;transform:translateX(-50%);background:#ffffffdf;padding:10px 18px;border-radius:20px;white-space:nowrap;font-size:13px;max-width:90%;overflow:hidden;text-overflow:ellipsis;z-index:2}
-.loading{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:#f2dfe9cc;font-size:13px;color:#9b7e90;z-index:3}
+.loading{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:#f2dfe9cc;font-size:13px;color:#9b7e90;z-index:3;padding:20px;text-align:center}
 .tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding:0 14px}
 .tab{background:white;border-radius:13px;padding:12px 4px;font-size:12px;color:#987b8c}
 .tab.active{background:#d78eb2;color:white}
@@ -156,15 +156,18 @@ const canvas = document.getElementById('canvas3d');
 const loadingEl = document.getElementById('loading');
 const speechEl = document.getElementById('speech');
 
-// 使用 GitHub Raw 直链，绕过 Pages 的相对路径 404
-const MODEL_URL = 'https://raw.githubusercontent.com/Souverme-i/my-lover-game/main/anime-gamer-girl.glb';
+// 多个模型地址，按顺序自动回退
+const MODEL_URLS = [
+  'https://cdn.jsdelivr.net/gh/Souverme-i/my-lover-game@main/anime-gamer-girl.glb',
+  'https://souverme-i.github.io/my-lover-game/anime-gamer-girl.glb',
+  'https://raw.githubusercontent.com/Souverme-i/my-lover-game/main/anime-gamer-girl.glb'
+];
 
 window.login = function () {
   const pwd = document.getElementById('password').value.trim();
   const name = (document.getElementById('nickname').value || '宸宸').trim();
   const err = document.getElementById('error');
 
-  // 拆分校验，实际等于 1112
   if (pwd !== '11' + '12') {
     err.textContent = '密码不对哦，再想想～';
     return;
@@ -269,6 +272,57 @@ function playAction(name) {
   currentAction = act;
 }
 
+function loadModelWithFallback(loader, urls, index = 0) {
+  if (index >= urls.length) {
+    loadingEl.textContent = '模型加载失败，请检查网络或模型链接是否可访问';
+    return;
+  }
+
+  loader.load(
+    urls[index],
+    gltf => {
+      model = gltf.scene;
+      scene.add(model);
+
+      const box = new THREE.Box3().setFromObject(model);
+      const size = box.getSize(new THREE.Vector3());
+      const center = box.getCenter(new THREE.Vector3());
+
+      const targetH = 2.0;
+      const s = targetH / (size.y || 1);
+
+      model.scale.setScalar(s);
+      model.position.x = -center.x * s;
+      model.position.z = -center.z * s;
+      model.position.y = -box.min.y * s;
+
+      model.traverse(o => {
+        if (o.isMesh) {
+          o.frustumCulled = false;
+        }
+      });
+
+      mixer = new THREE.AnimationMixer(model);
+      const clips = gltf.animations || [];
+      clips.forEach(c => {
+        actions[c.name] = mixer.clipAction(c);
+      });
+
+      const idleName = clips.find(c => /idle|stand|breath/i.test(c.name))?.name;
+      if (idleName) playAction(idleName);
+      else if (clips[0]) playAction(clips[0].name);
+
+      isLoaded = true;
+      loadingEl.style.display = 'none';
+    },
+    undefined,
+    err => {
+      console.warn('模型地址失败，尝试下一个：', urls[index], err);
+      loadModelWithFallback(loader, urls, index + 1);
+    }
+  );
+}
+
 function init3D() {
   scene = new THREE.Scene();
   scene.background = new THREE.Color(0xf2dfe9);
@@ -308,49 +362,7 @@ function init3D() {
   clock = new THREE.Clock();
 
   const loader = new GLTFLoader();
-  loader.load(
-    MODEL_URL,
-    gltf => {
-      model = gltf.scene;
-      scene.add(model);
-
-      const box = new THREE.Box3().setFromObject(model);
-      const size = box.getSize(new THREE.Vector3());
-      const center = box.getCenter(new THREE.Vector3());
-
-      const targetH = 2.0;
-      const s = targetH / (size.y || 1);
-
-      model.scale.setScalar(s);
-      model.position.x = -center.x * s;
-      model.position.z = -center.z * s;
-      model.position.y = -box.min.y * s;
-
-      model.traverse(o => {
-        if (o.isMesh) {
-          o.frustumCulled = false;
-        }
-      });
-
-      mixer = new THREE.AnimationMixer(model);
-      const clips = gltf.animations || [];
-      clips.forEach(c => {
-        actions[c.name] = mixer.clipAction(c);
-      });
-
-      const idleName = clips.find(c => /idle|stand|breath/i.test(c.name))?.name;
-      if (idleName) playAction(idleName);
-      else if (clips[0]) playAction(clips[0].name);
-
-      isLoaded = true;
-      loadingEl.style.display = 'none';
-    },
-    undefined,
-    err => {
-      loadingEl.textContent = '模型加载失败，请检查网络或 Raw 链接是否可访问';
-      console.error(err);
-    }
-  );
+  loadModelWithFallback(loader, MODEL_URLS, 0);
 
   window.addEventListener('resize', resize);
   resize();
