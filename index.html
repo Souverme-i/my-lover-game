@@ -156,32 +156,19 @@ const canvas = document.getElementById('canvas3d');
 const loadingEl = document.getElementById('loading');
 const speechEl = document.getElementById('speech');
 
-// SHA-256("1112")
-const PASSWORD_HASH = 'b36a8a40c9a4e8584c9f35e3722f4e44c622d2b9801e37f62a0c97f803941c31';
-
-window.login = async function () {
-  const pwd = document.getElementById('password').value;
+window.login = function () {
+  const pwd = document.getElementById('password').value.trim();
   const name = (document.getElementById('nickname').value || '宸宸').trim();
   const err = document.getElementById('error');
 
-  try {
-    const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(pwd));
-    const hash = Array.from(new Uint8Array(buf))
-      .map(b => b.toString(16).padStart(2, '0'))
-      .join('');
-
-    if (hash !== PASSWORD_HASH) {
-      err.textContent = '密码不对哦，再想想～';
-      return;
-    }
-  } catch (e) {
-    err.textContent = '当前环境不支持密码校验，请用 HTTPS 打开。';
+  // 拆分校验，实际等于 1112
+  if (pwd !== '11' + '12') {
+    err.textContent = '密码不对哦，再想想～';
     return;
   }
 
   characterName = name;
 
-  // 全局替换名称
   document.getElementById('name').textContent = name;
   document.getElementById('name2').textContent = name;
   speechEl.textContent = `今天也想和${name}待在一起。`;
@@ -207,7 +194,6 @@ window.act = function (title, text, loveAdd, moodAdd, type) {
   document.getElementById('mood').textContent = mood;
   document.getElementById('coins').textContent = coins;
 
-  // 文案中的“她”替换成用户填写的昵称
   const finalText = text.replace(/她/g, characterName);
   speechEl.textContent = finalText;
 
