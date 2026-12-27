@@ -151,12 +151,12 @@ let isLoaded = false;
 let shakeTime = 0;
 let blush = 0;
 let characterName = '她';
+let baseModelY = 0;
 
 const canvas = document.getElementById('canvas3d');
 const loadingEl = document.getElementById('loading');
 const speechEl = document.getElementById('speech');
 
-// 外部稳定直链（按顺序自动回退）
 const MODEL_URLS = [
   'https://cdn.jsdelivr.net/gh/mintdotgg/free-animated-3d-characters@main/characters/anime-gamer-girl.glb',
   'https://raw.githubusercontent.com/mintdotgg/free-animated-3d-characters/main/characters/anime-gamer-girl.glb'
@@ -283,17 +283,19 @@ function loadModelWithFallback(loader, urls, index = 0) {
       model = gltf.scene;
       scene.add(model);
 
+      // 自动计算包围盒，缩放到合适身高并底部贴地居中
       const box = new THREE.Box3().setFromObject(model);
       const size = box.getSize(new THREE.Vector3());
       const center = box.getCenter(new THREE.Vector3());
 
-      const targetH = 2.0;
+      const targetH = 1.45; // 模型高度
       const s = targetH / (size.y || 1);
 
       model.scale.setScalar(s);
       model.position.x = -center.x * s;
       model.position.z = -center.z * s;
       model.position.y = -box.min.y * s;
+      baseModelY = model.position.y;
 
       model.traverse(o => {
         if (o.isMesh) {
@@ -313,6 +315,10 @@ function loadModelWithFallback(loader, urls, index = 0) {
 
       isLoaded = true;
       loadingEl.style.display = 'none';
+
+      // 调整相机对准全身
+      camera.position.set(0, 0.95, 4.8);
+      camera.lookAt(0, 0.85, 0);
     },
     undefined,
     err => {
@@ -327,8 +333,8 @@ function init3D() {
   scene.background = new THREE.Color(0xf2dfe9);
 
   camera = new THREE.PerspectiveCamera(38, 1, 0.1, 100);
-  camera.position.set(0, 1.45, 3.6);
-  camera.lookAt(0, 1.1, 0);
+  camera.position.set(0, 0.95, 4.8);
+  camera.lookAt(0, 0.85, 0);
 
   renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
@@ -395,8 +401,9 @@ function animate() {
       model.position.x *= 0.85;
     }
 
+    // 轻微呼吸浮动，基于初始高度避免越飘越高
     const t = performance.now() * 0.002;
-    model.position.y += Math.sin(t) * 0.0008;
+    model.position.y = baseModelY + Math.sin(t) * 0.008;
 
     if (blush > 0) blush = Math.max(0, blush - dt * 0.5);
   }
