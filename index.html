@@ -156,6 +156,9 @@ const canvas = document.getElementById('canvas3d');
 const loadingEl = document.getElementById('loading');
 const speechEl = document.getElementById('speech');
 
+// 使用 GitHub Raw 直链，绕过 Pages 的相对路径 404
+const MODEL_URL = 'https://raw.githubusercontent.com/Souverme-i/my-lover-game/main/anime-gamer-girl.glb';
+
 window.login = function () {
   const pwd = document.getElementById('password').value.trim();
   const name = (document.getElementById('nickname').value || '宸宸').trim();
@@ -306,7 +309,7 @@ function init3D() {
 
   const loader = new GLTFLoader();
   loader.load(
-    'anime-gamer-girl.glb',
+    MODEL_URL,
     gltf => {
       model = gltf.scene;
       scene.add(model);
@@ -344,7 +347,7 @@ function init3D() {
     },
     undefined,
     err => {
-      loadingEl.textContent = '模型加载失败：请确认 anime-gamer-girl.glb 在仓库根目录';
+      loadingEl.textContent = '模型加载失败，请检查网络或 Raw 链接是否可访问';
       console.error(err);
     }
   );
