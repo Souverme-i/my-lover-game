@@ -1,0 +1,397 @@
+
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>恋人日记 · My Love</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f8edf2;color:#584653;font-family:"Microsoft YaHei",sans-serif}
+button,input{font:inherit}
+button{border:0;cursor:pointer}
+#login{position:fixed;inset:0;z-index:20;background:linear-gradient(145deg,#f8dce9,#e8dafa);display:flex;align-items:center;justify-content:center;padding:25px}
+.login-card{width:min(380px,100%);background:#ffffffc9;backdrop-filter:blur(20px);padding:32px 25px;border-radius:28px;text-align:center;box-shadow:0 15px 50px #9e75942a}
+.login-card h1{font-size:28px;margin:5px}
+.login-card p{color:#987f91;font-size:13px}
+input{width:100%;padding:14px;border:1px solid #eedce7;border-radius:14px;margin:8px 0;background:#fff;outline:none;color:#584653}
+.primary{width:100%;padding:14px;border-radius:14px;background:#d78eb2;color:white;font-weight:bold;margin-top:10px}
+#error{color:#d35d84;font-size:13px;min-height:20px}
+#game{display:none;max-width:760px;margin:auto;min-height:100vh;padding-bottom:30px}
+header{padding:17px 18px;display:flex;justify-content:space-between;align-items:center}
+header h2{font-size:19px;margin:0}
+header small{color:#aa8e9f}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;padding:0 14px}
+.stat{background:white;border-radius:15px;padding:11px;text-align:center;font-size:12px;box-shadow:0 4px 15px #a77e8b12}
+.stat b{display:block;font-size:16px;margin-top:5px;color:#c77fa4}
+.scene{position:relative;margin:14px;border-radius:24px;overflow:hidden;background:#f2dfe9;height:390px;box-shadow:0 8px 25px #a77e8b20}
+#canvas{width:100%;height:100%;display:block}
+.scene-label{position:absolute;top:14px;left:15px;background:#ffffffb9;padding:8px 13px;border-radius:20px;font-size:12px}
+.speech{position:absolute;bottom:15px;left:50%;transform:translateX(-50%);background:#ffffffdf;padding:10px 18px;border-radius:20px;white-space:nowrap;font-size:13px;max-width:90%;overflow:hidden;text-overflow:ellipsis}
+.tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding:0 14px}
+.tab{background:white;border-radius:13px;padding:12px 4px;font-size:12px;color:#987b8c}
+.tab.active{background:#d78eb2;color:white}
+.panel{margin:13px 14px;background:white;border-radius:20px;padding:16px;box-shadow:0 4px 15px #a77e8b10}
+.panel h3{margin:0 0 12px;font-size:15px}
+.actions{display:grid;grid-template-columns:repeat(4,1fr);gap:9px}
+.action{background:#fff5f9;border-radius:15px;padding:13px 3px;color:#795b6d;font-size:12px}
+.action span{display:block;font-size:24px;margin-bottom:5px}
+.action:active{transform:scale(.96)}
+.item-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}
+.item{background:#fff5f9;padding:12px 5px;border-radius:13px;text-align:center;font-size:12px;color:#795b6d}
+.item span{font-size:23px;display:block;margin-bottom:5px}
+.item.selected{outline:2px solid #d78eb2;background:#fff0f7}
+.hidden{display:none}
+.note{font-size:12px;color:#a58c9b;line-height:1.7}
+footer{text-align:center;color:#b69cab;font-size:11px;padding:15px}
+@media(max-width:380px){.scene{height:340px}.actions{gap:6px}.action{font-size:11px}}
+</style>
+</head>
+<body>
+
+<div id="login">
+ <div class="login-card">
+  <div style="font-size:48px">🌷</div>
+  <h1>恋人日记</h1>
+  <p>一个只属于你们两个人的小世界</p>
+  <input id="password" type="password" placeholder="请输入进入密码">
+  <input id="nickname" maxlength="12" placeholder="给你的恋人取个昵称">
+  <button class="primary" onclick="login()">开启我们的故事</button>
+  <div id="error"></div>
+  <p>温馨提示：初始密码为 1122</p>
+ </div>
+</div>
+
+<div id="game">
+<header>
+ <div><h2>🌸 <span id="name">宸宸</span> 的小屋</h2><small>今天也要好好陪伴她</small></div>
+ <div style="font-size:25px">💕</div>
+</header>
+
+<div class="stats">
+ <div class="stat">💗 亲密度<b id="love">50</b></div>
+ <div class="stat">😊 心情<b id="mood">80</b></div>
+ <div class="stat">🪙 金币<b id="coins">100</b></div>
+</div>
+
+<div class="scene">
+ <div class="scene-label" id="sceneLabel">🏡 温馨卧室</div>
+ <canvas id="canvas"></canvas>
+ <div class="speech" id="speech">今天也想和你待在一起。</div>
+</div>
+
+<div class="tabs">
+ <button class="tab active" onclick="showTab('interact',this)">💕 互动</button>
+ <button class="tab" onclick="showTab('dress',this)">👗 换装</button>
+ <button class="tab" onclick="showTab('room',this)">🏡 房间</button>
+ <button class="tab" onclick="showTab('fish',this)">🐠 鱼缸</button>
+</div>
+
+<section class="panel" id="interact">
+ <h3>陪她玩一会儿</h3>
+ <div class="actions">
+  <button class="action" onclick="act('摸摸头', '她开心地眯起了眼睛。',3,5,'pat')"><span>🫳</span>摸摸头</button>
+  <button class="action" onclick="act('抱抱', '她轻轻靠进了你的怀里。',5,8,'hug')"><span>🫂</span>抱抱</button>
+  <button class="action" onclick="act('亲亲', '她害羞地红了脸。',6,10,'kiss')"><span>😘</span>亲亲</button>
+  <button class="action" onclick="act('戳脸', '她鼓起脸颊瞪了你一眼。',2,3,'poke')"><span>👉</span>戳脸</button>
+  <button class="action" onclick="act('挠痒痒', '哈哈！她笑得停不下来。',4,6,'tickle')"><span>🤭</span>挠痒</button>
+  <button class="action" onclick="act('讲笑话', '她被你逗得笑了起来。',3,5,'dance')"><span>🤣</span>搞怪</button>
+  <button class="action" onclick="act('散步', '你们一起出去走了走。',5,7,'walk')"><span>🚶</span>散步</button>
+  <button class="action" onclick="snack()"><span>🍰</span>买零食</button>
+  <button class="action" onclick="act('洗澡', '洗完澡后，她看起来清爽极了。',4,5,'bath')"><span>🛁</span>洗澡</button>
+  <button class="action" onclick="act('一起跳舞', '她拉着你的手转了个圈。',4,6,'dance')"><span>💃</span>跳舞</button>
+  <button class="action" onclick="act('夸奖', '她不好意思地笑了。',3,6,'happy')"><span>🌹</span>夸夸她</button>
+  <button class="action" onclick="sleep()"><span>🌙</span>休息</button>
+ </div>
+</section>
+
+<section class="panel hidden" id="dress">
+ <h3>今天想穿什么？</h3>
+ <div class="item-grid">
+  <button class="item selected" onclick="dress('#d88db5','日常连衣裙',this)"><span>👗</span>粉色连衣裙</button>
+  <button class="item" onclick="dress('#9c9bd7','紫色礼裙',this)"><span>👘</span>紫色礼裙</button>
+  <button class="item" onclick="dress('#8bb9a5','清新套装',this)"><span>🌿</span>清新套装</button>
+  <button class="item" onclick="dress('#e5bd83','温柔毛衣',this)"><span>🧶</span>温柔毛衣</button>
+  <button class="item" onclick="dress('#d67d83','红色裙子',this)"><span>❤️</span>红色裙子</button>
+  <button class="item" onclick="hair('#3b2929',this)"><span>🖤</span>黑色头发</button>
+  <button class="item" onclick="hair('#b8794e',this)"><span>🤎</span>棕色头发</button>
+  <button class="item" onclick="hair('#e6c17b',this)"><span>💛</span>金色头发</button>
+  <button class="item" onclick="hair('#9d83b9',this)"><span>💜</span>紫色头发</button>
+ </div>
+</section>
+
+<section class="panel hidden" id="room">
+ <h3>布置你们的小家</h3>
+ <div class="item-grid">
+  <button class="item" onclick="changeRoom('#f2dfe9','粉色梦境')"><span>🌸</span>粉色梦境</button>
+  <button class="item" onclick="changeRoom('#dce9f4','蓝色海洋')"><span>🌊</span>蓝色海洋</button>
+  <button class="item" onclick="changeRoom('#e4eadc','森林小屋')"><span>🌿</span>森林小屋</button>
+  <button class="item" onclick="changeRoom('#eee1d4','奶油房间')"><span>☕</span>奶油房间</button>
+  <button class="item" onclick="changeRoom('#e6dff2','紫色星空')"><span>🌙</span>紫色星空</button>
+  <button class="item" onclick="changeRoom('#f2e8d5','暖阳房间')"><span>☀️</span>暖阳房间</button>
+ </div>
+</section>
+
+<section class="panel hidden" id="fish">
+ <h3>🐠 你们的水族箱</h3>
+ <div style="background:linear-gradient(#b9e6ee,#8acbd9);border-radius:15px;padding:18px;text-align:center;color:#326b78">
+  <div style="font-size:34px" id="fishDisplay">🐠 🐟 🐡</div>
+  <div style="font-size:12px;margin-top:8px">小鱼数量：<b id="fishCount">3</b> 条</div>
+ </div>
+ <div class="actions" style="margin-top:12px">
+  <button class="action" onclick="buyFish()"><span>🐠</span>买一条鱼<br>20金币</button>
+  <button class="action" onclick="feedFish()"><span>🫧</span>喂鱼<br>5金币</button>
+  <button class="action" onclick="cleanFish()"><span>✨</span>清洁鱼缸</button>
+  <button class="action" onclick="watchFish()"><span>🐟</span>看小鱼</button>
+ </div>
+ <p class="note">小鱼也需要被照顾哦。给它们喂食，看看它们在水里游来游去。</p>
+</section>
+
+<section class="panel">
+ <h3>📖 今日日记</h3>
+ <div id="diary" class="note">今天，你们开始了共同生活的第一天。</div>
+</section>
+
+<footer>恋人日记 · 每一次互动，都是一份小小的心意</footer>
+</div>
+
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+
+let love=50,mood=80,coins=100,fishCount=3;
+let dressColor='#d88db5',hairColor='#3b2929';
+let scene,camera,renderer,person,fishGroup;
+let actionTimer=0,currentAction='idle';
+let roomColor='#f2dfe9';
+let fish=[],blink=0;
+const $=id=>document.getElementById(id);
+
+window.login=function(){
+ if($('password').value!=='1122'){$('error').textContent='密码不正确，再试一次哦。';return}
+ const saved=localStorage.getItem('loverName');
+ const name=$('nickname').value.trim()||saved||'宸宸';
+ $('name').textContent=name;
+ localStorage.setItem('loverName',name);
+ $('login').style.display='none';
+ $('game').style.display='block';
+ init3D();
+};
+
+function update(){
+ $('love').textContent=love;
+ $('mood').textContent=mood;
+ $('coins').textContent=coins;
+ $('fishCount').textContent=fishCount;
+}
+function say(t){$('speech').textContent=t;$('diary').textContent='「'+new Date().toLocaleTimeString()+'」 '+t}
+window.act=function(n,t,l,m,a){
+ if(mood<5){say('她有些累了，先让她休息一下吧。');return}
+ love=Math.min(100,love+l);mood=Math.max(0,Math.min(100,mood+m));
+ currentAction=a;actionTimer=2.2;
+ say(t);update();
+};
+window.snack=function(){
+ if(coins<15){say('金币不够啦，先陪她做点别的吧。');return}
+ coins-=15;love=Math.min(100,love+8);mood=Math.min(100,mood+12);
+ say('你给她买了喜欢的小蛋糕，她开心极了！');currentAction='happy';actionTimer=2;update();
+};
+window.sleep=function(){
+ mood=Math.min(100,mood+25);
+ say('她睡了个舒服的午觉，精神好多啦。');
+ currentAction='idle';update();
+};
+window.showTab=function(id,btn){
+ document.querySelectorAll('.panel').forEach(p=>p.classList.add('hidden'));
+ $(id).classList.remove('hidden');
+ document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+ btn.classList.add('active');
+};
+window.dress=function(color,label,btn){
+ dressColor=color;
+ if(person)person.userData.dress.material.color.set(color);
+ document.querySelectorAll('#dress .item').forEach(x=>x.classList.remove('selected'));
+ btn.classList.add('selected');
+ say('她换上了'+label+'。');
+};
+window.hair=function(color,btn){
+ hairColor=color;
+ if(person)person.userData.hair.forEach(h=>h.material.color.set(color));
+ document.querySelectorAll('#dress .item').forEach(x=>x.classList.remove('selected'));
+ btn.classList.add('selected');
+ say('给她换了一个新发色。');
+};
+window.changeRoom=function(color,label){
+ roomColor=color;
+ if(scene){
+ scene.background=new THREE.Color(color);
+ scene.userData.wall.material.color.set(color);
+ }
+ $('sceneLabel').textContent='🏡 '+label;
+ say('你们把房间布置成了'+label+'。');
+};
+window.buyFish=function(){
+ if(coins<20){say('金币不够，暂时买不起小鱼啦。');return}
+ coins-=20;fishCount++;
+ $('fishDisplay').textContent='🐠 '.repeat(Math.min(fishCount,15));
+ addFish();
+ say('新鱼加入了水族箱！欢迎小家伙。');update();
+};
+window.feedFish=function(){
+ if(coins<5){say('金币不够买鱼食啦。');return}
+ coins-=5;mood=Math.min(100,mood+2);
+ say('小鱼们吃得很开心，水面冒出了好多泡泡！');update();
+};
+window.cleanFish=function(){say('鱼缸被打扫得亮晶晶的！');mood=Math.min(100,mood+2);update()};
+window.watchFish=function(){say('你们一起看着小鱼游来游去，心情都变好了。');love=Math.min(100,love+2);update()};
+
+function init3D(){
+ const canvas=$('canvas');
+ scene=new THREE.Scene();
+ scene.background=new THREE.Color(roomColor);
+ scene.userData.wall=new THREE.Mesh(
+  new THREE.PlaneGeometry(20,15),
+  new THREE.MeshBasicMaterial({color:roomColor})
+ );
+ scene.userData.wall.position.z=-3;
+ scene.add(scene.userData.wall);
+ camera=new THREE.PerspectiveCamera(35,canvas.clientWidth/canvas.clientHeight,.1,100);
+ camera.position.set(0,1.2,8);
+ renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:true});
+ renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+ renderer.setSize(canvas.clientWidth,canvas.clientHeight,false);
+ renderer.shadowMap.enabled=true;
+ renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+ scene.add(new THREE.HemisphereLight(0xffffff,0xb5a0b1,2));
+ const light=new THREE.DirectionalLight(0xffffff,2.2);
+ light.position.set(-3,5,6);scene.add(light);
+ const fill=new THREE.PointLight(0xffd6e6,1.2,10);
+ fill.position.set(3,2,3);scene.add(fill);
+
+ person=new THREE.Group();
+ scene.add(person);
+ const mat=(c,rough=.75)=>new THREE.MeshStandardMaterial({color:c,roughness:rough});
+ function sphere(parent,x,y,z,sx,sy,sz,color){
+  const o=new THREE.Mesh(new THREE.SphereGeometry(1,32,24),mat(color));
+  o.position.set(x,y,z);o.scale.set(sx,sy,sz);parent.add(o);return o;
+ }
+ // 腿
+ const legs=[];
+ for(let x of [-.19,.19]){
+  legs.push(sphere(person,x,-1.02,0,.13,.43,.14,'#f0c9b9'));
+ }
+ // 身体和裙子
+ sphere(person,0,-.12,0,.39,.55,.25,'#f0c9b9');
+ const skirt=new THREE.Mesh(new THREE.CylinderGeometry(.22,.56,.72,48,1),mat(dressColor));
+ skirt.position.set(0,-.57,0);person.add(skirt);
+ // 脖子
+ sphere(person,0,.43,0,.13,.19,.13,'#f0c9b9');
+ // 头
+ const head=new THREE.Group();head.position.set(0,.98,0);person.add(head);
+ sphere(head,0,0,0,.49,.58,.43,'#f4d3c4');
+ // 头发后片
+ const back=sphere(head,0,.12,-.12,.51,.62,.39,hairColor);
+ const hairPieces=[];
+ // 刘海
+ for(let i=-2;i<=2;i++){
+  const h=sphere(head,i*.15,.38, .24,.17,.22,.12,hairColor);
+  hairPieces.push(h);
+ }
+ // 两侧长发
+ for(let x of [-.42,.42]){
+  hairPieces.push(sphere(head,x,-.18,-.05,.13,.47,.18,hairColor));
+ }
+ // 眼睛
+ for(let x of [-.19,.19]){
+  sphere(head,x,-.04,.395,.055,.085,.035,'#44323a');
+  sphere(head,x-.015,-.005,.424,.018,.025,.012,'#ffffff');
+  sphere(head,x,-.19,.405,.075,.018,.012,'#e99b9d');
+ }
+ // 嘴巴
+ sphere(head,0,-.23,.42,.055,.025,.02,'#b96875');
+ // 眉毛
+ for(let x of [-.19,.19]){
+  const brow=sphere(head,x,.12,.4,.09,.018,.018,hairColor);
+ }
+ // 手臂
+ const arms=[];
+ for(let x of [-.48,.48]){
+  const arm=sphere(person,x,-.17,0,.12,.42,.13,'#f0c9b9');
+  arm.rotation.z=x<0?-.25:.25;arms.push(arm);
+ }
+ // 装饰蝴蝶结
+ const bow=sphere(head, -.35,.48,.18,.14,.08,.07,'#e88eb3');
+ person.userData={dress:skirt,hair:hairPieces,head,arms,legs,bow};
+ person.position.y=-.05;
+ // 地面装饰
+ const floor=new THREE.Mesh(new THREE.CircleGeometry(2.4,64),mat('#e8cddc'));
+ floor.rotation.x=-Math.PI/2;floor.position.y=-1.48;scene.add(floor);
+ // 小桌子
+ const table=new THREE.Mesh(new THREE.CylinderGeometry(.75,.75,.12,48),mat('#f4e4dc'));
+ table.position.set(1.7,-.95,-.3);scene.add(table);
+ const vase=new THREE.Mesh(new THREE.CylinderGeometry(.13,.18,.35,24),mat('#d9a8bd'));
+ vase.position.set(1.7,-.72,-.3);scene.add(vase);
+ // 鱼缸
+ const tank=new THREE.Mesh(new THREE.BoxGeometry(1.3,.8,.5),new THREE.MeshPhysicalMaterial({color:0x8ed5e4,transparent:true,opacity:.25,roughness:.1}));
+ tank.position.set(-1.65,-.65,-.5);scene.add(tank);
+ const water=new THREE.Mesh(new THREE.BoxGeometry(1.22,.68,.43),new THREE.MeshBasicMaterial({color:0x82d6e8,transparent:true,opacity:.2}));
+ water.position.copy(tank.position);scene.add(water);
+ fishGroup=new THREE.Group();scene.add(fishGroup);
+ fish=[];
+ for(let i=0;i<fishCount;i++)addFish();
+ window.addEventListener('resize',resize);
+ resize();
+ animate();
+}
+function resize(){
+ if(!renderer||!camera)return;
+ const c=$('canvas');
+ const w=c.clientWidth,h=c.clientHeight;
+ if(!w||!h)return;
+ camera.aspect=w/h;camera.updateProjectionMatrix();
+ renderer.setSize(w,h,false);
+}
+function addFish(){
+ if(!fishGroup)return;
+ const colors=[0xffaa72,0xffd76e,0xff8fae,0x9cafe9,0xffffff];
+ const group=new THREE.Group();
+ const color=colors[Math.floor(Math.random()*colors.length)];
+ const body=new THREE.Mesh(new THREE.SphereGeometry(.09,16,12),new THREE.MeshStandardMaterial({color}));
+ group.add(body);
+ const tail=new THREE.Mesh(new THREE.ConeGeometry(.07,.13,3),new THREE.MeshStandardMaterial({color}));
+ tail.rotation.z=Math.PI/2;tail.position.x=-.13;group.add(tail);
+ group.position.set(-1.65+(Math.random()-.5)*.8,-.65+(Math.random()-.5)*.35,-.15);
+ group.userData={isFish:true,phase:Math.random()*6,speed:.3+Math.random()*.5};
+ fishGroup.add(group);fish.push(group);
+}
+function animate(){
+ requestAnimationFrame(animate);
+ const t=performance.now()*.001;
+ if(person){
+  person.position.y=-.05+Math.sin(t*2)*.025;
+  const h=person.userData.head;
+  h.rotation.z=Math.sin(t*1.1)*.025;
+  person.userData.arms.forEach((a,i)=>{
+   let v=0;
+   if(currentAction==='hug')v=Math.sin(t*5)*.45;
+   if(currentAction==='tickle')v=Math.sin(t*15)*.3;
+   if(currentAction==='dance')v=Math.sin(t*7)*.55;
+   if(currentAction==='pat')v=Math.sin(t*8)*.2;
+   a.rotation.z=(i===0?-1:1)*(.25+v);
+  });
+  if(actionTimer>0)actionTimer-=.016;
+  else currentAction='idle';
+  if(currentAction==='kiss')h.rotation.x=-.12;
+  else h.rotation.x=0;
+  if(currentAction==='dance')person.rotation.z=Math.sin(t*7)*.06;
+  else person.rotation.z=0;
+ }
+ fish.forEach(f=>{
+  f.position.x+=Math.sin(t*f.userData.speed+f.userData.phase)*.001;
+  f.position.y+=Math.sin(t*2+f.userData.phase)*.001;
+  f.rotation.y=Math.sin(t+f.userData.phase)*.2;
+ });
+ renderer.render(scene,camera);
+}
+</script>
+</body>
+</html>
